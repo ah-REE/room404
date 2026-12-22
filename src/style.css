@@ -1,0 +1,4 @@
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#291e28;color:#fff4d6;font-family:Nunito,sans-serif}
+#game,canvas{display:block;width:100vw;height:100dvh}
+#ui{position:absolute;top:20px;left:22px;padding:8px 22px;background:#382331;border:3px solid #ffdb98;border-radius:12px;font:26px 'Lilita One'}
