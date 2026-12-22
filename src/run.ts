@@ -13,6 +13,7 @@ import {
   type Site,
   type Destination,
 } from './map.js'
+import { Arcade } from './arcade.js'
 
 export const cast = ['Gamer', 'Sleeper', 'Athlete', 'Prankster'] as const
 export type Actor = (typeof cast)[number]
@@ -38,15 +39,7 @@ const bios = {
     'carrom',
     'stairs',
   ],
-  Prankster: [
-    'Mischievous but fair',
-    'Stage a harmless prank',
-    'sofa',
-    'home',
-    'carrom',
-    'office',
-    'hall',
-  ],
+  Prankster: ['Mischievous but fair', 'Stage a harmless prank', 'sofa', 'home', 'carrom', 'office', 'hall'],
 } as const
 export class Roommate {
   pos: Point
@@ -64,6 +57,9 @@ export class Roommate {
   hiding?: { item: Item; site: Hideout }
   borrowing?: { item: Item; site: Hideout }
   trading = false
+  stunned = 0
+  burst = 0
+  winded = 0
   constructor(public id: Actor) {
     const [personality, goal, ...stops] = bios[id]
     this.personality = personality
@@ -82,7 +78,21 @@ export class Roommate {
     this.wait = wait
   }
 }
-export type Cue = 'pickup' | 'notify' | 'door' | 'step' | 'tick' | 'win' | 'fail' | 'talk'
+export type Cue =
+  | 'pickup'
+  | 'notify'
+  | 'door'
+  | 'step'
+  | 'tick'
+  | 'win'
+  | 'fail'
+  | 'talk'
+  | 'dash'
+  | 'bonk'
+  | 'parry'
+  | 'throw'
+  | 'whistle'
+  | 'windup'
 export const dateKey = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' })
 export class Run {
   pos = { ...spawn }
@@ -96,6 +106,9 @@ export class Run {
   searched = new Set<Hideout>()
   time = 300
   elapsed = 0
+  penalty = 0
+  arcade = new Arcade(this)
+  duel?: { phase: number; hits: number; misses: number; item: Item; feedback: string }
   status: 'playing' | 'win' | 'fail' = 'playing'
   message = ''
   noticeTime = 0
@@ -127,20 +140,26 @@ export class Run {
     this.items.set(pick(['Charger', 'Headphones'] as const), 'Gamer')
     this.items.set(pick(['Sneakers', 'Bottle'] as const), 'Athlete')
     const third = pick(['Notebook', 'ID card'] as const)
-    this.items.set(
-      third,
-      pick(['table', 'locker', 'bucket', 'board', 'couch', 'files', 'bunk'] as const),
-    )
-    if (this.chaos || pick([true, false]))
+    this.items.set(third, 'Prankster')
+    const prankster = this.actor('Prankster')
+    prankster.pos = { x: 410, y: 562 }
+    prankster.wait = 2.3
+    prankster.index = 1
+    prankster.react('Finders keepers!', 2.4)
+    if (mode !== modes[2] || pick([true, true, false]))
       this.items.set(
         third === 'Notebook' ? 'ID card' : 'Notebook',
-        pick(['Sleeper', 'Prankster'] as const),
+        pick(['bucket', 'board', 'couch', 'files', 'locker', 'Sleeper'] as const),
       )
+    this.time = this.duration
     if (this.chaos) {
       this.nextEvent = 13
       this.npcs.forEach((n) => (n.wait *= 0.55))
     }
-    this.say('Grab the power bank in your backpack. Then talk to the Gamer in 405.')
+    this.say(`He’s got your ${itemName(third)}! Dash into the Prankster before he escapes.`)
+  }
+  get duration() {
+    return this.chaos ? 90 : 300
   }
   get chaos() {
     return this.mode === modes[1]
@@ -171,16 +190,58 @@ export class Run {
     this.message = message
     this.recent = [message, ...this.recent].slice(0, 5)
   }
-  clue(item: Item) {
+  clue(item: Item, exact = false) {
     const id = this.items.get(item)!
     if (id === 'you') return 'Packed'
     if (isActor(id)) return `${id} · ${rooms[zone(this.actor(id).pos)]}`
-    return `${sites[id].label} · ${rooms[zone(sites[id].approach)]}`
+    const room = rooms[zone(sites[id].approach)]
+    return exact || this.time < 45 || this.elapsed > 50 || this.searched.size >= 3
+      ? `${sites[id].label} · ${room}`
+      : `Search ${room}`
+  }
+  isRunner(n: Roommate) {
+    return (n.id === 'Athlete' || n.id === 'Prankster') && !!this.carried(n.id)
+  }
+  get pointer() {
+    return this.duel ? (1 - Math.abs((this.duel.phase % 2) - 1)) * 100 : 0
+  }
+  get goal() {
+    return [67, 31, 56][this.duel?.hits ?? 0]
+  }
+  get tolerance() {
+    return Math.min(28, (this.chaos ? 11 : 15) + (this.duel?.misses ?? 0) * 4)
+  }
+  duelHit() {
+    const d = this.duel
+    if (!d) return
+    if (Math.abs(this.pointer - this.goal) > this.tolerance) {
+      this.onCue('bonk')
+      d.feedback = this.pointer < this.goal ? 'Too far left!' : 'Too far right!'
+      d.misses++
+      d.phase = 0
+      this.arcade.effect(this.pos, 'LAG!', '#ff8465')
+      return
+    }
+    this.onCue('parry')
+    d.feedback = d.hits ? 'Nice! One more.' : 'Nice timing!'
+    d.hits++
+    d.phase = 0
+    if (d.hits === 3) {
+      this.duel = undefined
+      const points = d.misses === 0 ? 200 : 100
+      this.bonus += points
+      this.arcade.effect(this.pos, `CLUTCH! +${points}`, '#ffdf4f')
+      this.actor('Gamer').react('I blame the Wi-Fi.')
+      this.collect(d.item)
+      this.onEvent('interaction')
+    }
   }
   hint() {
     if (this.ready) return 'All packed! Head right down the corridor to EXIT.'
-    if (this.available.has('bag') && this.carried('Gamer') && this.bellTime <= 0 && this.time >= 65)
-      return 'Search the backpack in 404 for a power bank. Tab shows all live leads.'
+    if (this.carried('Prankster') && this.elapsed < 9)
+      return 'Space to dash into the red cap! Cut him off at the doorway.'
+    if (this.carried('Gamer') && !this.extras.has('Power bank') && this.available.has('bag'))
+      return `Gamer · ${rooms[zone(this.actor('Gamer').pos)]} — beat him at Lag Spike or trade a power bank.`
     const missing = [...this.items].find(([, v]) => v !== 'you')![0]
     return `${missing}: ${this.clue(missing)}`
   }
@@ -188,10 +249,12 @@ export class Run {
     const choices: Array<[string, number]> = []
     for (const n of this.npcs) {
       const d = dist(n.pos, this.pos)
-      if (d <= 135 && visible(this.pos, n.pos, 1))
+      const reach = this.isRunner(n) && !n.winded && !n.stunned && this.time > 30 ? 68 : 135
+      if (d <= reach && visible(this.pos, n.pos, 1))
         choices.push([n.id, d - (this.carried(n.id) ? 55 : 15)])
     }
     for (const [id, s] of Object.entries(sites)) {
+      if (id === 'warden' && dist(this.arcade.warden, sites.warden.approach) > 100) continue
       const d = dist(this.pos, s)
       if (d < 165 && dist(this.pos, s.approach) < 162 && visible(this.pos, s.approach, 3)) {
         const useful = this.carried(id as Owner) || this.available.has(id as Hideout)
@@ -205,6 +268,7 @@ export class Run {
     else {
       if (this.items.get(item) === 'you') return
       this.items.set(item, 'you')
+      this.arcade.ammo = Math.min(3, this.arcade.ammo + 1)
       for (const n of this.npcs) {
         if (n.hiding?.item === item) n.hiding = undefined
         if (n.borrowing?.item === item) {
@@ -219,7 +283,8 @@ export class Run {
     this.say(
       this.ready
         ? this.hint()
-        : `${item} packed!  ${item === 'Power bank' ? `Trade it with the Gamer in ${rooms[zone(this.actor('Gamer').pos)]}.` : item === 'Lost keys' ? 'The Warden will want these back.' : 'Tab for your next lead.'}`,
+        : `${item} packed!  ${item === 'Power bank' ? `Trade it with the Gamer in ${rooms[zone(this.actor('Gamer').pos)]}.` : item === 'Lost keys' ? 'The Warden will want these back.' : this.count === 1 ? 'WASD to move. Tab for leads. Shift to sprint.' : 'Tab for your next lead.'}`,
+      3,
     )
   }
   finish(status: 'win' | 'fail') {
@@ -228,7 +293,7 @@ export class Run {
     this.onCue(status)
   }
   interact(id = this.nearest) {
-    if (this.status !== 'playing' || this.dialogue) return
+    if (this.status !== 'playing' || this.dialogue || this.duel) return
     if (!id) {
       this.say('Get closer to a sparkle or a roommate. Press Tab for leads.', 2)
       return
@@ -249,25 +314,19 @@ export class Run {
         this.say('They’re still looking for breakfast. Give it a minute.')
         return
       }
-      this.bellTime = 26
+      this.bellTime = 15
       for (const n of this.npcs) {
         if (n.hiding || n.borrowing) continue
         n.mood = 'Distracted'
         n.walk(
           destinations[
-            n.id === 'Gamer'
-              ? 'carrom'
-              : n.id === 'Athlete'
-                ? 'hall'
-                : n.id === 'Sleeper'
-                  ? 'nap'
-                  : 'sofa'
+            n.id === 'Gamer' ? 'carrom' : n.id === 'Athlete' ? 'hall' : n.id === 'Sleeper' ? 'nap' : 'sofa'
           ],
           10,
         )
         n.react(n.id === 'Sleeper' ? 'Five more minutes!' : 'Free dosa?!')
       }
-      this.say('Breakfast bluff! The Gamer will hand things over for 26 seconds.')
+      this.say('Free dosa! Warden distracted. Grab your gear for 15 seconds.')
     } else {
       this.searched.add(id)
       const extra = this.available.get(id),
@@ -276,6 +335,9 @@ export class Run {
       else if (extra) {
         this.available.delete(id)
         this.collect(extra)
+      } else if ((id === 'bed' || id === 'bunk') && this.arcade.ammo < 3) {
+        this.arcade.ammo = 3
+        this.say('Pillows restocked! Press F to throw at a roommate in sight.')
       } else this.say(`${sites[id].label}: ${empty[id]}  ${this.hint()}`)
     }
     this.onCue('notify')
@@ -290,7 +352,7 @@ export class Run {
         if (!this.dialogue) return
         this.dialogue = undefined
         action()
-        this.onEvent('interaction')
+        if (!this.duel) this.onEvent('interaction')
       },
     })
     const give = () => {
@@ -310,7 +372,7 @@ export class Run {
     let text = ''
     if (n.id === 'Gamer') {
       text = item
-        ? `Your ${item.toLowerCase()}? I’m in ranked. Find me a power bank or wait for breakfast.`
+        ? `Beat me at Lag Spike and you get your ${item.toLowerCase()} back. Or keep my laptop alive.`
         : 'I have a lecture too. It’s called Advanced Respawning.'
       if (item) {
         if (bank)
@@ -321,7 +383,12 @@ export class Run {
               give()
             }),
           )
-        if (this.bellTime > 0 || this.time < 65) choices.push(choice(`Take ${item.toLowerCase()}`, give))
+        if (this.bellTime > 0 || this.time < 25) choices.push(choice(`Take ${item.toLowerCase()}`, give))
+        choices.push(
+          choice('Play Lag Spike', () => {
+            this.duel = { phase: 0, hits: 0, misses: 0, item, feedback: 'First to three!' }
+          }),
+        )
         choices.push(
           choice('Where’s the spare?', () =>
             this.say('Check your backpack by the bed in 404, or ring the brass bell in the corridor.'),
@@ -394,30 +461,76 @@ export class Run {
   }
   tick(dt: number) {
     if (this.status !== 'playing' || this.dialogue) return
+    this.elapsed += dt
+    this.time = Math.max(0, this.duration - this.elapsed - this.penalty)
+    if (this.time <= 0) {
+      this.duel = undefined
+      this.finish('fail')
+      return
+    }
+    if (this.duel) {
+      this.duel.phase += dt * (1.15 + 0.2 * this.duel.hits)
+      return
+    }
     if (this.deferred) {
       const accepted = this.deferred
       this.deferred = undefined
       accepted()
     }
-    this.elapsed += dt
-    this.time = Math.max(0, 300 - this.elapsed)
     this.noticeTime -= dt
     this.bellTime = Math.max(0, this.bellTime - dt)
+    for (let remaining = dt; remaining > 0; remaining -= 1 / 60)
+      this.arcade.tick(Math.min(1 / 60, remaining))
     if (this.time <= 0) {
       this.finish('fail')
       return
     }
     for (const n of this.npcs) {
       n.reactionTime -= dt
+      n.stunned = Math.max(0, n.stunned - dt)
+      if (n.stunned > 0 || this.arcade.thrower === n) continue
+      if (n.id === 'Prankster' && this.elapsed < 2.2) continue
+      if (this.isRunner(n) && this.time > 25) {
+        if (n.winded > 0) {
+          n.winded = Math.max(0, n.winded - dt)
+          continue
+        }
+        if (n.burst > 0) {
+          n.burst -= dt
+          if (n.burst <= 0) {
+            n.winded = 2.7
+            n.react('Time out! …chai?', 2.7)
+            continue
+          }
+        } else if (dist(n.pos, this.pos) < 320 && visible(n.pos, this.pos, 4)) {
+          n.burst = this.chaos ? 3.7 : 2.5
+          n.react(n.id === 'Athlete' ? 'Catch me!' : 'NO REFUNDS!', 1.5)
+          if (!n.hiding && !n.borrowing && this.bellTime <= 0) {
+            const escape = n.pos.x < 1200 ? destinations.stairs : destinations.sinks
+            n.walk(escape)
+          }
+        }
+      } else {
+        n.burst = 0
+        n.winded = 0
+      }
       const next = n.path[0]
       if (next) {
         const distance = dist(n.pos, next),
-          speed = (n.id === 'Athlete' ? 197 : n.id === 'Sleeper' ? 77 : 118) * (this.chaos ? 1.27 : 1)
+          speed =
+            this.arcade.hunter === n
+              ? 264
+              : n.burst > 0
+                ? this.chaos
+                  ? 405
+                  : 346
+                : (n.id === 'Athlete' ? 197 : n.id === 'Sleeper' ? 77 : 118) * (this.chaos ? 1.27 : 1)
         const f = Math.min(1, (speed * dt) / (distance || 1))
         n.pos.x += (next.x - n.pos.x) * f
         n.pos.y += (next.y - n.pos.y) * f
         if (f === 1 || distance < 0.1) n.path.shift()
-      } else if (n.borrowing) {
+      } else if (this.arcade.hunter === n) continue
+      else if (n.borrowing) {
         const { item, site } = n.borrowing
         if (this.items.get(item) === site && this.time > 70 && !this.carried(n.id)) {
           this.items.set(item, n.id)

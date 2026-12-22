@@ -563,7 +563,7 @@ export function person(i: number, step = 0, back = false) {
               ? r(-47, 30, 94, 14, '#f9edce')
               : i === 4
                 ? p('M-46 31Q-37 -8 13 6Q43 8 47 37L-54 39Z', c) + r(-54, 32, 84, 11, '#a93438')
-                : i === 5
+                : i === 5 && !back
                   ? p('M0 76Q-9 71 -20 84Q0 90 0 81Q5 91 20 84Q12 72 0 76', hair)
                   : ''),
     ),

@@ -147,7 +147,8 @@ test('a model clue cannot send the player to an invented location', () => {
   assert.equal(r.message, `${s.options[index].item}: Gamer · Room 405`)
 })
 test('a borrowed object follows its carrier, survives a hide, and remains recoverable exactly once', () => {
-  const r = new Run('Morning Rush', 541)
+  const r = new Run('Morning Rush', 9)
+  r.items.set('Notebook', 'board')
   const prank = r.actor('Prankster')
   const carried = r.carried(prank.id)
   if (carried) r.collect(carried)
@@ -155,7 +156,8 @@ test('a borrowed object follows its carrier, survives a hide, and remains recove
     const s = snapshot(r, 'event')
     const index = s.options.findIndex((o) => o.action === action)
     assert.ok(index >= 0)
-    assert.ok(applyReply(r, s, { index, provider: 'Groq', line: 'Finders keepers.' }))
+    assert.ok(applyReply(r, s, { index, provider: 'Groq', line: 'Got the notebook, ready to prank!' }))
+    assert.doesNotMatch(r.message, /Got the notebook/)
     for (let i = 0; i < 900 && (prank.borrowing || prank.hiding); i++) r.tick(1 / 30)
     return s.options[index]
   }
@@ -168,4 +170,122 @@ test('a borrowed object follows its carrier, survives a hide, and remains recove
   r.collect(stolen)
   r.collect(stolen)
   assert.equal(r.count, count + 1)
+})
+
+test('snatching interrupts a live hide, refreshes dash and keeps the item packed', () => {
+  const r = new Run('Morning Rush', 9)
+  const prank = r.actor('Prankster')
+  const item = r.carried(prank.id)!
+  assert.ok(r.hide(prank, item, 'couch'))
+  r.arcade.dash()
+  r.tick(0.2)
+  assert.equal(r.items.get(item), 'you')
+  assert.equal(prank.hiding, undefined)
+  assert.equal(r.arcade.dashCooldown, 0)
+  assert.equal(r.arcade.tags, 1)
+  assert.equal(r.bonus, 100)
+  r.arcade.steer(-1, 0, false, 0.01)
+  r.arcade.dash()
+  r.tick(0.2)
+  assert.ok(r.pos.x > 262, 'dash respects the bag collision')
+  assert.ok(r.arcade.dashCooldown > 0)
+  for (let i = 0; i < 200; i++) r.tick(0.1)
+  assert.equal(r.items.get(item), 'you')
+})
+
+test('a directed pillow raid crosses rooms, telegraphs the shot and can be countered', () => {
+  const run = (counter: boolean) => {
+    const r = new Run('Morning Rush', 9)
+    const s = snapshot(r, 'event')
+    const index = s.options.findIndex((d) => d.actor === 'Sleeper' && d.action === 'PILLOW_RAID')
+    assert.ok(applyReply(r, s, { index, provider: 'Groq', line: 'Shhh!' }))
+    const sleeper = r.actor('Sleeper')
+    assert.equal(r.arcade.hunter, sleeper)
+    for (let i = 0; i < 540 && !r.arcade.thrower; i++) r.tick(1 / 60)
+    assert.equal(r.arcade.thrower, sleeper)
+    assert.ok(visible(sleeper.pos, r.pos, 4))
+    for (let i = 0; i < 60 && !r.arcade.pillows.length; i++) r.tick(1 / 60)
+    assert.equal(r.arcade.pillows[0].from, sleeper)
+    if (counter) {
+      const dx = sleeper.pos.x - r.pos.x,
+        dy = sleeper.pos.y - r.pos.y
+      r.arcade.steer(dx, dy, false, 0.005)
+      r.arcade.dash()
+    }
+    for (let i = 0; i < 75; i++) r.tick(1 / 60)
+    return r
+  }
+  const missed = run(false)
+  assert.equal(missed.penalty, 5)
+  assert.equal(missed.arcade.rank, 'A')
+  const defended = run(true)
+  assert.equal(defended.arcade.parries, 1)
+  assert.equal(defended.penalty, 0)
+  assert.equal(defended.arcade.rank, 'S')
+  assert.ok(defended.actor('Sleeper').stunned > 0)
+})
+
+test('a hallway sprint triggers the Warden; a dash past him avoids detention', () => {
+  for (const dodge of [false, true]) {
+    const r = new Run('Hostel Chaos', 9)
+    r.pos = { x: 2000, y: 788 }
+    r.tick(3.1)
+    r.arcade.steer(0, 1, true, 0.02)
+    r.tick(1 / 60)
+    assert.ok(r.arcade.pursuit > 0)
+    for (let i = 0; i < 180 && dist(r.arcade.warden, r.pos) > 170; i++) r.tick(1 / 60)
+    if (dodge) r.arcade.dash()
+    for (let i = 0; i < 40; i++) r.tick(1 / 60)
+    assert.equal(r.arcade.pursuit, 0)
+    assert.equal(r.penalty, dodge ? 0 : 10)
+    assert.equal(r.bonus, dodge ? 150 : 0)
+    assert.ok(Math.abs(r.time + r.elapsed + r.penalty - 90) < 1e-6)
+  }
+})
+
+test('pillow payback respects walls, ammunition, stun and unique targets', () => {
+  const r = new Run('Morning Rush', 9)
+  const a = r.arcade
+  const prank = r.actor('Prankster')
+  a.toss()
+  assert.equal(a.ammo, 1)
+  r.tick(0.3)
+  assert.ok(prank.stunned > 0)
+  assert.deepEqual([...a.payback], ['Prankster'])
+  r.tick(0.5)
+  a.toss()
+  assert.equal(a.ammo, 1, 'no shot through the wall to 405, or at a stunned roommate')
+  r.tick(1.6)
+  a.toss()
+  r.tick(0.3)
+  assert.equal(a.ammo, 0)
+  assert.equal(a.payback.size, 1)
+  assert.equal(r.bonus, 75)
+  r.interact('bed')
+  assert.equal(a.ammo, 3)
+})
+
+test('Lag Spike rewards three timed hits, tolerates a miss and never stops the clock', () => {
+  for (const miss of [true, false]) {
+    const r = new Run('Morning Rush', 9)
+    const item = r.carried('Gamer')!
+    r.interact('Gamer')
+    r.dialogue!.choices.find((c) => c.title === 'Play Lag Spike')!.do()
+    if (miss) r.duelHit()
+    assert.equal(r.items.get(item), 'Gamer')
+    for (const time of [0.58, 0.23, 0.36]) {
+      r.tick(time)
+      r.duelHit()
+    }
+    assert.equal(r.duel, undefined)
+    assert.equal(r.items.get(item), 'you')
+    assert.equal(r.bonus, miss ? 100 : 200)
+    assert.ok(r.time < 299)
+  }
+  const r = new Run('Hostel Chaos', 9)
+  r.interact('Gamer')
+  r.dialogue!.choices[0].do()
+  r.tick(90)
+  assert.equal(r.status, 'fail')
+  assert.equal(r.duel, undefined)
 })

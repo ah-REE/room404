@@ -10,6 +10,7 @@ const action = z.enum([
   'RETURN_ITEM',
   'DISTRACT',
   'GIVE_CLUE',
+  'PILLOW_RAID',
 ])
 const actor = z.enum(cast)
 const item = z.enum(belongings)

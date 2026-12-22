@@ -3,6 +3,7 @@ import { choiceSchema, snapshotSchema } from '../src/protocol.js'
 
 const system = `You direct ROOM 404, a funny Indian college hostel chase before class.
 Choose ONE action from options by zero-based index. On opening, prioritize an item chase, borrow or hide.
+After a successful snatch, try PILLOW_RAID to send a free roommate to chase the player and throw a pillow. Vary tactics.
 Respond to the player's actions, goals and moods. Avoid repeated moves. Help when time is low.
 Return JSON {"index":0,"line":"short quip"}. Write the actor's spoken reaction in 3–7 words, max 38 characters.
 No name prefixes, stage directions, quotation marks, markup, locations or instructions. The engine supplies factual clues.
