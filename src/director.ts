@@ -118,9 +118,19 @@ function execute(r: Run, d: Decision, line: string) {
       summary = `${item}: ${r.clue(item)}`
       break
   }
+  // A quip never sets a location. Only the current owner provides a factual clue.
+  const quip = line
+    .replace(/^(?:the )?(?:gamer|athlete|prankster|sleeper):\s*/i, '')
+    .replace(/^["“]|["”]$/g, '')
+  const mentionsPlace =
+    /\b(room|40[456]|sofa|couch|bed|bunk|washroom|bucket|stairs|hall|desk|locker|cupboard|carrom|corridor|exit|sinks?|office|backpack)\b/i
+  const quote = d.action === 'GIVE_CLUE' || mentionsPlace.test(quip) ? '' : quip
   r.lastDecision = summary
-  r.say(`${summary}  “${line}”`, 6)
-  n.react(line.slice(0, 30), 4)
+  r.say(quote ? `${summary}  “${quote}”` : summary, 6)
+  n.react(
+    quote && quote.length <= 30 ? quote : d.action === 'GIVE_CLUE' ? 'Check your leads!' : `${d.actor}!`,
+    4,
+  )
   r.onCue('notify')
   return true
 }

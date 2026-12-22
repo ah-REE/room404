@@ -139,6 +139,13 @@ test('director rejects malformed, unauthorized and stale decisions; a valid fixt
   assert.equal(applyReply(r, s, { ...response, index }), false)
   assert.equal(r.count, 1)
 })
+test('a model clue cannot send the player to an invented location', () => {
+  const r = new Run('Morning Rush', 17)
+  const s = snapshot(r, 'event')
+  const index = s.options.findIndex((o) => o.action === 'GIVE_CLUE')
+  assert.ok(applyReply(r, s, { index, provider: 'Groq', line: 'It is on the sofa!' }))
+  assert.equal(r.message, `${s.options[index].item}: Gamer · Room 405`)
+})
 test('a borrowed object follows its carrier, survives a hide, and remains recoverable exactly once', () => {
   const r = new Run('Morning Rush', 541)
   const prank = r.actor('Prankster')
