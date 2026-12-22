@@ -30,7 +30,13 @@ export class World extends Phaser.Scene {
     const load=(key:string,body:string)=>this.load.image(key,'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(body))))
     load('floor',floor())
     for(const id in icons)load(id,icon(id))
-    for(let i=0;i<6;i++) load('person'+i,person(i))
+    for(let i=0;i<6;i++){
+      load('person'+i,person(i))
+      if(i<5)for(const step of [-1,1]){
+        load(`walk-${i}-${step}`,person(i,step))
+        load(`back-${i}-${step}`,person(i,step,true))
+      }
+    }
   }
   create(){
     this.add.image(0,0,'floor').setOrigin(0).setDisplaySize(W,H)
@@ -47,13 +53,29 @@ export class World extends Phaser.Scene {
     this.arrow=this.add.triangle(0,0,0,0,30,0,15,16,0xffd244).setStrokeStyle(4,0x432025).setDepth(2100)
     for(const [id,s] of Object.entries(sites))this.sparks.set(id as Site,this.add.text(s.x,s.y-48,'✦',{fontFamily:'Arial',fontSize:'42px',color:'#fff28c',stroke:'#703e24',strokeThickness:6}).setOrigin(.5).setDepth(1700))
     for(const id in icons)this.drops.set(id,this.add.image(0,0,id).setScale(.8).setDepth(1699))
+    for(let i=0;i<36;i++){
+      const mote=this.add.circle((i%3)*800+306+(i*79%330),174+(i*97%334),1+i%3,0xfff9c7,.75)
+      this.tweens.add({targets:mote,alpha:.06,y:mote.y-18,x:mote.x+8,yoyo:true,repeat:-1,duration:900+(i*139%1350)})
+    }
     this.onReady()
   }
+  celebrate(pos:Point){
+    for(let i=0;i<9;i++){
+      const angle=2*Math.PI*i/9
+      const spark=this.add.star(pos.x,pos.y-66,4,4,11,0xffde65).setStrokeStyle(2,0xb66527).setDepth(2500)
+      this.tweens.add({targets:spark,x:pos.x+Math.cos(angle)*93,y:pos.y-82+Math.sin(angle)*86,
+        alpha:0,scale:.45,duration:510,ease:'Cubic.Out',onComplete:()=>spark.destroy()})
+    }
+  }
   actor(i:number,at:Point,t:number){
-    const a=this.actors[i], walking=Math.abs(at.x-a.x)+Math.abs(at.y-a.y)>0.1
-    if(at.x!==a.x) a.setFlipX(at.x<a.x)
+    const a=this.actors[i], dx=at.x-a.x,dy=at.y-a.y
+    const delta=Math.hypot(dx,dy),walking=delta>.1&&delta<50&&i!==5
+    const phase=Math.sin(t/(i===0?48:77))
+    const key=walking?`${dy<-.15?'back':'walk'}-${i}-${phase>0?1:-1}`:`person${i}`
+    if(a.texture.key!==key)a.setTexture(key)
+    if(i===0&&dx!==0)a.setFlipX(dx<0)
     this.shadows[i].setPosition(at.x,at.y)
-    a.setPosition(at.x,at.y).setScale(.76,.76+(walking?.04*Math.sin(t/50):.01*Math.sin(t/330+i))).setAngle(walking?Math.sin(t/85)*5:0).setDepth(at.y)
+    a.setPosition(at.x,at.y).setScale(.76,.76+(walking?.035*Math.abs(phase):.01*Math.sin(t/330+i))).setAngle(walking?phase*4:0).setDepth(at.y)
   }
   update(t:number,ms:number){
     const r=this.run
@@ -73,11 +95,13 @@ export class World extends Phaser.Scene {
     this.arrow.setPosition(pos.x,pos.y-151+4*Math.sin(t/150))
     r.npcs.forEach((n,i)=>{
       this.actor(i+1,n.pos,t)
-      this.tags[i+1].setText(n.reactionTime>0?n.reaction:n.id).setPosition(n.pos.x,n.pos.y-133)
+      const tag=this.tags[i+1].setText(n.reactionTime>0?n.reaction:n.id)
+      tag.setPosition(Phaser.Math.Clamp(n.pos.x,tag.width/2,W-tag.width/2),n.pos.y-133)
     })
     for(const [site,s] of this.sparks){
       const done=site!=='warden'&&site!=='exit'&&site!=='bell'&&r.searched.has(site)
       s.setVisible(!done&&site!=='warden').setScale(.86+.17*Math.sin(t/245+sites[site].x))
+        .setAngle(9*Math.sin(t/500+sites[site].y))
     }
     this.drops.forEach(a=>a.setVisible(false))
     const drop=(id:string,s:Site)=>this.drops.get(id)!.setVisible(true).setPosition(sites[s].x+20,sites[s].y-12+5*Math.sin(t/215))

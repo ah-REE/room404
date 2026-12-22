@@ -131,7 +131,7 @@ export class Run {
       for(const n of this.npcs) if(n.hiding?.item===item)n.hiding=undefined
     }
     this.onCue('pickup');this.onPickup(item)
-    this.say(`${item} packed!  ${this.ready?this.hint():item==='Power bank'?'Trade it with the Gamer in Room 405.':item==='Lost keys'?'The Warden will want these back.':'Tab for your next lead.'}`)
+    this.say(this.ready?this.hint():`${item} packed!  ${item==='Power bank'?`Trade it with the Gamer in ${rooms[zone(this.actor('Gamer').pos)]}.`:item==='Lost keys'?'The Warden will want these back.':'Tab for your next lead.'}`)
   }
   finish(status:'win'|'fail'){
     this.status=status;this.dialogue=undefined

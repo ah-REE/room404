@@ -27,7 +27,11 @@ export default async function handler(req:IncomingMessage&{body?:unknown},res:Se
   try{
     const url=groq?'https://api.groq.com/openai/v1/chat/completions':'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent'
     const config=groq?{
-      model:'llama-3.3-70b-versatile',temperature:.75,max_tokens:110,response_format:{type:'json_object'},
+      model:'openai/gpt-oss-20b',temperature:.75,max_completion_tokens:550,reasoning_effort:'low',
+      response_format:{type:'json_schema',json_schema:{name:'roommate_action',strict:true,schema:{
+        type:'object',properties:{index:{type:'integer',enum:parsed.data.options.map((_,i)=>i)},line:{type:'string'}},
+        required:['index','line'],additionalProperties:false
+      }}},
       messages:[{role:'system',content:system},{role:'user',content:data}]
     }:{
       systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:data}]}],

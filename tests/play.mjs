@@ -10,7 +10,10 @@ const errors=[]
 page.on('pageerror',e=>errors.push(e.message))
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
 const press=key=>page.keyboard.press(key)
-const capture=name=>page.screenshot({path:`${out}/${name}.jpg`,quality:93})
+const capture=async name=>{
+  await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))))
+  await page.screenshot({path:`${out}/${name}.jpg`,quality:93})
+}
 const text=()=>page.locator('body').innerText()
 const click=id=>page.locator(`[data-action="${id}"]:not(.close)`).click({timeout:5000})
 async function go(id){

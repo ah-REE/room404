@@ -45,6 +45,7 @@ function start(){
   run.onCue=sound
   run.onPickup=id=>{
     highlight=id
+    world.celebrate(run.pos)
     setTimeout(()=>{if(world.run===run&&highlight===id)highlight=''},850)
   }
   connect(run,()=>world.run===run)
@@ -77,10 +78,11 @@ function contents(){
   if(panel==='inventory')return modal('Your backpack',`<p>${mode} · ${run.count} / ${run.items.size} recovered</p>`+
     [...run.items.keys()].map(k=>`<div class="lead">${art(k)}<b>${k}</b><span>${run.clue(k)}</span></div>`).join('')+
     [...run.extras].map(k=>`<div class="lead">${art(k)}${k}<span>${k==='Lost keys'?'Return to Warden':'Trade with Gamer'}</span></div>`).join('')+
-    `<p>${run.ready?run.hint():'404 · 405 · 406<br>Washroom · Common room · Warden<br>Exit at the right end of the corridor.'}</p>`+button('back','Keep looking','primary'))
+    (run.lastDecision?`<p class="decision">${run.lastDecision}</p>`:'')+
+    `<p>${run.ready?run.hint():'404 · 405 · 406<br>Washroom · Common room · Warden<br>Exit at the right end of the corridor.'}</p>`+button('back',run.ready?'Head for the exit':'Keep looking','primary'))
   if(panel==='results')return modal(run.status==='win'?'Made it to class!':'Marked absent!',`<p>${mode}</p>
     <div class="score">${run.score} pts</div>
-    <dl><dt>Recovered</dt><dd>${run.count} / ${run.items.size}</dd><dt>Time used</dt><dd>${clock(Math.floor(run.elapsed))}</dd><dt>Time left</dt><dd>${clock(Math.floor(run.time))}</dd><dt>Best score</dt><dd>${best}</dd></dl>
+    <dl><dt>Recovered</dt><dd>${run.count} / ${run.items.size}</dd><dt>Time used</dt><dd>${clock(300-Math.floor(run.time))}</dd><dt>Time left</dt><dd>${clock(Math.floor(run.time))}</dd><dt>Best score</dt><dd>${best}</dd></dl>
     <small>250 per item + ${run.bonus} bonus · Win: 500 + 5/sec left${run.chaos?' · ×1.5':''}</small>
     ${button('restart','Play again','primary')}${button('menu','Main menu')}`)
   const d=run.dialogue,near=run.nearest
