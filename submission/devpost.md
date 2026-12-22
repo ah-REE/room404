@@ -8,11 +8,11 @@
 
 ## Short description
 
-Your charger is keeping a ranked match alive. Your roommate is sprinting to practice with your stuff. Attendance starts in five minutes. ROOM 404 turns a familiar problem in shared student housing — borrowing without asking — into a playable hostel mystery. Search the rooms, strike deals, bluff breakfast and chase down the culprits before you miss class.
+Your charger is keeping a ranked match alive. Your sneakers are on their way to practice without you. And the Warden just heard you sprinting down the hall. ROOM 404 turns borrowing without asking into a hostel chase. Dash into a fleeing roommate to steal your things back, return a flying pillow, or ring the mess bell and use the breakfast rush as cover.
 
 ## What makes it different
 
-The game gives its AI director a choice of real actions. It can send a roommate to a new room, change a trade, or make the Prankster physically move a belonging. The simulation checks each move and keeps every item recoverable. Play Morning Rush, push your score in Hostel Chaos, or compare the day's opening scenario with friends.
+Groq picks a move from the actions the roommates can actually take. It can send the Sleeper on a pillow raid or make the Prankster carry your notebook to a hiding spot. Both have to cross the same floor as you, so you can interrupt the plan. The Gamer will trade for a power bank, but beating him in a timing duel pays more. Try a clean 40-second escape for S rank, brave the 90-second Hostel Chaos mode or compare today's starting puzzle with friends.
 
 **Built with:** TypeScript, Phaser, Vite, SVG, CSS, Web Audio, LocalStorage, Zod, Vercel Functions, Gemini API, Groq API, Playwright.
 
