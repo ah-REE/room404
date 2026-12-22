@@ -6,7 +6,7 @@ import './style.css'
 import {World,keys} from './world'
 import {Run,modes,type Mode,isActor,cast,dateKey} from './run'
 import {rooms,sites,zone} from './map'
-import {floor,icon,person} from './art'
+import {icon,person} from './art'
 import {sound,prefs,unlock} from './audio'
 import {connect} from './director'
 
@@ -31,7 +31,7 @@ const sym=(id:keyof typeof images)=>pathIcon(images[id])
 function score(m:Mode){
   return Number(localStorage.getItem('room404:'+m+(m===modes[2]?dateKey():''))||0)
 }
-const backdrop=`<div class="backdrop">${floor()}</div>`
+const backdrop=`<div class="backdrop"></div>`
 function screen(p:Panel){
   panel=p;world.activePlay=p==='playing';keys.clear();previous=''
   if(p==='menu')world.run=undefined
@@ -52,7 +52,7 @@ function start(){
   setTimeout(()=>{if(world.run===run&&panel==='intro')screen('playing')},1800)
 }
 function menu(){
-  return `<section class="home"><div class="brand"><h1>ROOM <b>404</b></h1><h2>Who Took My Stuff?</h2></div>
+  return `<section class="home"><div class="brand"><h1><span>ROOM</span> <b>404</b></h1><h2>Who Took My Stuff?</h2></div>
   <nav>${button('play',`${sym('play')}${ready?'Play':'Loading…'}`,'primary')}${button('modes',sym('modes')+'Game modes')}${button('help',sym('help')+'How to play')}</nav>
   <div class="best">${sym('trophy')} Best score <strong>${Math.max(...modes.map(score))}</strong></div></section>
   <div class="tools">${button('mute',sym(prefs.mute?'mute':'sound')+'<span>Sound</span>','round')}${button('settings',sym('settings')+'<span>Settings</span>','round')}</div>`

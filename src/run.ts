@@ -1,4 +1,4 @@
-import {destinations,dist,hideouts,pt,rooms,route,sites,spawn,visible,zone,type Point,type Hideout,type Site,type Destination} from './map'
+import {destinations,dist,hideouts,rooms,route,sites,spawn,visible,zone,type Point,type Hideout,type Site,type Destination} from './map.js'
 
 export const cast=['Gamer','Sleeper','Athlete','Prankster'] as const
 export type Actor=typeof cast[number]
