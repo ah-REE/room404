@@ -1,0 +1,26 @@
+{
+  "name": "room-404-hostel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "^5.2.5",
+    "@fontsource/nunito": "^5.2.5",
+    "@fontsource/kalam": "^5.2.5",
+    "phaser": "3.90.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "playwright-core": "^1.55.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.2",
+    "vite": "^6.4.1"
+  }
+}
