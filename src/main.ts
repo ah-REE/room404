@@ -8,6 +8,7 @@ import {Run,modes,type Mode,isActor,cast,dateKey} from './run'
 import {rooms,sites,zone} from './map'
 import {floor,icon,person} from './art'
 import {sound,prefs,unlock} from './audio'
+import {connect} from './director'
 
 const ui=document.querySelector<HTMLDivElement>('#ui')!
 const world=new World()
@@ -46,13 +47,7 @@ function start(){
     highlight=id
     setTimeout(()=>{if(world.run===run&&highlight===id)highlight=''},850)
   }
-  run.onEvent=event=>{
-    if(event==='event'){
-      const n=run.actor('Prankster'),item=run.carried(n.id)
-      if(item)run.hide(n,item,'couch')
-      else run.say(run.hint())
-    }
-  }
+  connect(run,()=>world.run===run)
   screen('intro')
   setTimeout(()=>{if(world.run===run&&panel==='intro')screen('playing')},1800)
 }
@@ -95,7 +90,7 @@ function contents(){
     <div class="tools">${button('bag',`${[...run.items].map(([k,v])=>`<span class="${v==='you'?'packed':''}">${art(k)}</span>`).join('')}${[...run.extras].map(art).join('')}<kbd>Tab</kbd>`,'bag')}${button('pause',sym('pause')+'<span>Pause</span>','round')}</div>
     ${action&&!d?`<div class="prompt"><kbd>E</kbd> ${action}</div>`:''}
     ${!d?`<div class="notice">${run.noticeTime>0?run.message:run.hint()}</div>`:''}
-    <div class="director">Local director</div>
+    <div class="director">${run.pending?'Directing…':run.source}</div>
     ${d?`<section class="dialog"><div class="portrait">${person(cast.indexOf(d.who)+1)}</div><div><h3>${d.who}</h3><p>${d.text}</p><div class="choices">${d.choices.map((c,i)=>button('choice'+i,c.title,i===selection?'primary':'')).join('')}</div></div></section>`:''}
   </div>`
 }
@@ -106,7 +101,7 @@ function draw(){
     localStorage.setItem(r.scoreKey,String(best))
     screen('results');return
   }
-  const id=r&&panel==='playing'?[panel,r.status,Math.ceil(r.time),r.nearest,zone(r.pos),r.noticeTime>0?r.message:r.hint(),r.count,r.extras.size,r.dialogue?.who,selection,highlight].join('/'):panel+ready+prefs.mute
+  const id=r&&panel==='playing'?[panel,r.status,r.source,r.pending,Math.ceil(r.time),r.nearest,zone(r.pos),r.noticeTime>0?r.message:r.hint(),r.count,r.extras.size,r.dialogue?.who,selection,highlight].join('/'):panel+ready+prefs.mute
   if(previous===id)return
   previous=id
   const home=!r

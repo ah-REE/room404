@@ -30,6 +30,7 @@ export class Roommate {
   reaction=''
   reactionTime=0
   hiding?:{item:Item,site:Hideout}
+  borrowing?:{item:Item,site:Hideout}
   trading=false
   constructor(public id:Actor){
     const [personality,goal,...stops]=bios[id]
@@ -64,6 +65,10 @@ export class Run {
   bonus=0
   bellTime=0
   pranks=0
+  borrowed=false
+  source='Local director'
+  lastDecision=''
+  pending=false
   nextEvent=24
   recent:string[]=[]
   dialogue?:{who:Actor,text:string,choices:Choice[]}
@@ -148,7 +153,7 @@ export class Run {
       if(this.bellTime>0){this.say('They’re still looking for breakfast. Give it a minute.');return}
       this.bellTime=26
       for(const n of this.npcs) {
-        if(n.hiding)continue
+        if(n.hiding||n.borrowing)continue
         n.mood='Distracted';n.walk(destinations[n.id==='Gamer'?'carrom':n.id==='Athlete'?'hall':n.id==='Sleeper'?'nap':'sofa'],10)
         n.react(n.id==='Sleeper'?'Five more minutes!':'Free dosa?!')
       }
@@ -216,6 +221,14 @@ export class Run {
         const f=Math.min(1,speed*dt/(distance||1))
         n.pos.x+=(next.x-n.pos.x)*f;n.pos.y+=(next.y-n.pos.y)*f
         if(f===1||distance<.1)n.path.shift()
+      }else if(n.borrowing){
+        const {item,site}=n.borrowing
+        if(this.items.get(item)===site&&this.time>70&&!this.carried(n.id)){
+          this.items.set(item,n.id);n.react('Mine now!')
+          this.say(`The ${n.id} grabbed your ${item.toLowerCase()}! Catch him.`)
+          n.walk(destinations.sofa)
+        }
+        n.borrowing=undefined
       }else if(n.hiding){
         const {item,site}=n.hiding
         if(this.items.get(item)===n.id&&!this.carried(site)){
