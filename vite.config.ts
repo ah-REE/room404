@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite'
+import { existsSync, readFileSync } from 'node:fs'
 import handler from './api/director'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -6,6 +7,16 @@ export default defineConfig(({ mode }) => {
   return {
     build: { chunkSizeWarningLimit: 1700 },
     plugins: [
+      {
+        name: 'public-demo',
+        apply: 'build',
+        generateBundle() {
+          const file = 'submission/room404-demo.mp4'
+          if (existsSync(file)) {
+            this.emitFile({ type: 'asset', fileName: 'demo.mp4', source: readFileSync(file) })
+          }
+        },
+      },
       {
         name: 'local-director',
         configureServer(server) {

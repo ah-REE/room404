@@ -2,7 +2,7 @@
 
 **Everything is missing. Everyone is suspicious. Class starts in five minutes.**
 
-[Play in your browser](https://room404-larpathon.vercel.app) · [64-second demo](https://raw.githubusercontent.com/ah-REE/room404/main/submission/room404-demo.mp4) · [Devpost materials](submission/)
+[Play in your browser](https://room404-larpathon.vercel.app) · [64-second demo](https://room404-larpathon.vercel.app/demo.mp4) · [Devpost materials](submission/)
 
 ![The title screen of Room 404](submission/thumbnail.jpg)
 

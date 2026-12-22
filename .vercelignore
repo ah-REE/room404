@@ -1,7 +1,9 @@
 .env*
 .git
 test-output
-submission
+submission/*.jpg
+submission/*.md
+submission/*.txt
 tests
 node_modules
 dist

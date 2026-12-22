@@ -1,6 +1,7 @@
 # ROOM 404: Who Took My Stuff?
 
 - **Play:** https://room404-larpathon.vercel.app
+- **Watch:** https://room404-larpathon.vercel.app/demo.mp4
 - **Source:** https://github.com/ah-REE/room404
 
 **Tagline:** Everything is missing. Everyone is suspicious. Class starts in five minutes.
